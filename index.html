@@ -1,0 +1,682 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>たらまんたInn 2号棟｜イメージ＆実寸シミュレーター（湧川農様）</title>
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="多良間島「たらまんたInn 2号棟」イメージ＆実寸比較" />
+  <meta property="og:description" content="ランドリー・海鮮居酒屋・客室｜実写パース・壁紙違い・ベッド200cm実寸図面・3Dをスマホでタップ切替" />
+  <meta property="og:image" content="https://fmlysato-sys.github.io/taramanta-inn-2/ogp_line_preview.jpg" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "./vendor/three.module.min.js"
+    }
+  }
+  </script>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --card: #151d2a;
+      --card2: #1d2738;
+      --border: #2c3b52;
+      --text: #f4f7fb;
+      --muted: #98abc4;
+      --blue: #38bdf8;
+      --amber: #f59e0b;
+      --green: #10b981;
+      --safe-b: env(safe-area-inset-bottom, 0px);
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0; background: var(--bg); color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic UI", sans-serif;
+      line-height: 1.45; overflow-x: hidden;
+    }
+
+    /* Compact Sticky Header for iPhone 16 Pro */
+    .topbar {
+      position: sticky; top: 0; z-index: 40;
+      background: rgba(11, 15, 23, 0.94); backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      padding: 8px 12px;
+    }
+    .topbar-inner { max-width: 960px; margin: 0 auto; }
+    .title-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 7px;
+    }
+    .app-title { font-size: 14.5px; font-weight: 800; margin: 0; letter-spacing: -0.01em; }
+    .app-badge {
+      font-size: 10.5px; font-weight: 700; padding: 2px 8px; border-radius: 999px;
+      background: rgba(56, 189, 248, 0.16); color: var(--blue); border: 1px solid rgba(56, 189, 248, 0.35);
+      white-space: nowrap;
+    }
+
+    /* iOS Segmented Control for 3 Display Modes */
+    .seg-mode {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px;
+      background: #080b11; padding: 3px; border-radius: 10px; border: 1px solid var(--border);
+      margin-bottom: 7px;
+    }
+    .seg-btn {
+      border: none; background: transparent; color: var(--muted);
+      font-size: 11.5px; font-weight: 700; padding: 6px 4px; border-radius: 7px;
+      cursor: pointer; white-space: nowrap; transition: all .15s;
+    }
+    .seg-btn.active { background: var(--card2); color: #fff; box-shadow: 0 1px 4px rgba(0,0,0,0.5); }
+    .seg-btn.active[data-mode="extra"] { color: #fbbf24; }
+    .seg-btn.active[data-mode="combined"] { color: #34d399; }
+
+    /* Room Tabs */
+    .room-tabs {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px;
+    }
+    .rtab {
+      border: 1px solid var(--border); background: var(--card); color: var(--muted);
+      font-size: 11.5px; font-weight: 700; padding: 7px 2px; border-radius: 8px;
+      cursor: pointer; text-align: center; white-space: nowrap;
+    }
+    .rtab.active {
+      background: var(--blue); border-color: var(--blue); color: #06101a; font-weight: 800;
+    }
+
+    .container { max-width: 960px; margin: 0 auto; padding: 10px 12px calc(28px + var(--safe-b)); }
+
+    /* Main Interactive Stage Card */
+    .stage-card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+      overflow: hidden; margin-bottom: 14px; box-shadow: 0 8px 28px rgba(0,0,0,0.35);
+    }
+    .view-bar {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px;
+      padding: 7px; background: #0f1520; border-bottom: 1px solid var(--border);
+    }
+    .vbtn {
+      border: 1px solid var(--border); background: var(--card); color: var(--muted);
+      font-size: 11.5px; font-weight: 700; padding: 7px 2px; border-radius: 8px;
+      cursor: pointer; white-space: nowrap;
+    }
+    .vbtn.active { background: #0284c7; border-color: #38bdf8; color: #fff; }
+    .vbtn.active[data-view="plan"] { background: #059669; border-color: #34d399; }
+    .vbtn.active[data-view="3d"] { background: #d97706; border-color: #fbbf24; color: #111; }
+
+    .viewport {
+      position: relative; width: 100%; aspect-ratio: 4 / 3; background: #070a10;
+      overflow: hidden; user-select: none;
+    }
+    #stage-img {
+      width: 100%; height: 100%; object-fit: contain; display: block;
+    }
+    #three-wrap {
+      position: absolute; inset: 0; display: none;
+    }
+    #three-canvas { width: 100%; height: 100%; display: block; touch-action: none; }
+
+    /* Prev / Next Floating Tap Arrows on Photo/Plan */
+    .nav-arrow {
+      position: absolute; top: 50%; transform: translateY(-50%);
+      width: 36px; height: 52px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.22);
+      background: rgba(11, 15, 23, 0.68); color: #fff; font-size: 18px; font-weight: 800;
+      display: flex; align-items: center; justify-content: center; cursor: pointer; z-index: 10;
+      backdrop-filter: blur(4px);
+    }
+    .nav-arrow.prev { left: 8px; }
+    .nav-arrow.next { right: 8px; }
+    .stage-counter {
+      position: absolute; top: 8px; right: 8px; z-index: 10;
+      background: rgba(11, 15, 23, 0.78); border: 1px solid rgba(255,255,255,0.2);
+      color: #fff; font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 999px;
+    }
+
+    /* 3D Live Tape-Measure Overlay */
+    .sim-hud {
+      display: none; padding: 10px 12px; background: #101724; border-top: 1px solid var(--border);
+      font-size: 12px;
+    }
+    .sim-hud.show { display: block; }
+    .slider-row {
+      display: grid; grid-template-columns: 92px 1fr 56px; align-items: center; gap: 8px; margin-bottom: 6px;
+    }
+    .slider-row input[type="range"] { width: 100%; accent-color: var(--amber); }
+    .sim-readout {
+      margin-top: 6px; padding: 7px 10px; border-radius: 8px;
+      background: rgba(16, 185, 129, 0.13); border: 1px solid rgba(16, 185, 129, 0.35);
+      color: #6ee7b7; font-weight: 700; font-size: 12px;
+    }
+
+    /* Pattern Selector Chips (Thumb-Friendly Grid) */
+    .chips-wrap {
+      padding: 10px 10px 6px; background: #111824; border-bottom: 1px solid var(--border);
+    }
+    .chips-label {
+      font-size: 11px; color: var(--muted); margin-bottom: 6px;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .chips-grid {
+      display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px;
+    }
+    @media (min-width: 640px) {
+      .chips-grid { grid-template-columns: repeat(4, 1fr); }
+    }
+    .pchip {
+      border: 1.5px solid var(--border); background: var(--card); color: var(--text);
+      padding: 8px 9px; border-radius: 9px; font-size: 12px; font-weight: 700;
+      text-align: left; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 4px;
+    }
+    .pchip.extra { border-color: rgba(245, 158, 11, 0.4); }
+    .pchip.active {
+      background: rgba(56, 189, 248, 0.18); border-color: var(--blue); color: #fff;
+      box-shadow: 0 0 0 1px var(--blue);
+    }
+    .pchip.extra.active {
+      background: rgba(245, 158, 11, 0.2); border-color: var(--amber);
+      box-shadow: 0 0 0 1px var(--amber);
+    }
+
+    /* Current Pattern Info Box */
+    .info-box { padding: 12px 14px; }
+    .info-pills { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+    .ipill {
+      font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 6px;
+      background: var(--card2); color: var(--blue); border: 1px solid var(--border);
+    }
+    .ipill.metric { color: #34d399; border-color: rgba(16, 185, 129, 0.4); background: rgba(16, 185, 129, 0.1); }
+    .ipill.wall { color: #fbbf24; border-color: rgba(245, 158, 11, 0.4); background: rgba(245, 158, 11, 0.1); }
+    .info-title { font-size: 16px; font-weight: 800; margin: 0 0 5px; }
+    .info-desc { font-size: 13px; color: var(--muted); margin: 0 0 10px; }
+    .action-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .act-btn {
+      display: inline-block; text-align: center; text-decoration: none;
+      padding: 9px 10px; border-radius: 9px; font-size: 12.5px; font-weight: 700;
+      background: var(--card2); color: var(--text); border: 1px solid var(--border); cursor: pointer;
+    }
+    .act-btn.primary { background: #0284c7; border-color: #38bdf8; color: #fff; }
+
+    /* Collapsible Summary Boards & Quick Grid */
+    details.sec-fold {
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+      margin-bottom: 12px; overflow: hidden;
+    }
+    details.sec-fold summary {
+      padding: 12px 14px; font-size: 13.5px; font-weight: 800; cursor: pointer;
+      list-style: none; display: flex; justify-content: space-between; align-items: center;
+    }
+    details.sec-fold summary::-webkit-details-marker { display: none; }
+    .fold-body { padding: 0 12px 14px; border-top: 1px solid var(--border); }
+    .board-img { width: 100%; height: auto; border-radius: 8px; margin-top: 10px; border: 1px solid var(--border); }
+    .dl-list { display: grid; gap: 8px; margin-top: 10px; }
+    .dl-item {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 10px 12px; border-radius: 9px; background: var(--card2);
+      color: var(--text); text-decoration: none; font-size: 12.5px; font-weight: 700;
+      border: 1px solid var(--border);
+    }
+    .dl-item.green { background: rgba(16, 185, 129, 0.16); border-color: #10b981; color: #6ee7b7; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="title-row">
+        <h1 class="app-title">たらまんたInn 2号棟｜イメージ＆実寸比較</h1>
+        <span class="app-badge">湧川農様向け（全25案）</span>
+      </div>
+      <div class="room-tabs">
+        <button class="rtab active" data-room="laundry" onclick="setRoom('laundry')">①ランドリー</button>
+        <button class="rtab" data-room="izakaya" onclick="setRoom('izakaya')">②海鮮居酒屋</button>
+        <button class="rtab" data-room="guest_main" onclick="setRoom('guest_main')">③客室(正面)</button>
+        <button class="rtab" data-room="guest_back" onclick="setRoom('guest_back')">④客室(見返し)</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="stage-card">
+      <div class="view-bar">
+        <button class="vbtn active" data-view="photo" onclick="setView('photo')">📷 完成イメージ</button>
+        <button class="vbtn" data-view="plan" onclick="setView('plan')">📐 実寸2D図面</button>
+        <button class="vbtn" data-view="3d" onclick="setView('3d')">🧊 実寸3D回転</button>
+        <button class="vbtn" data-view="master" onclick="setView('master')">🏚️ 施工前空室</button>
+      </div>
+
+      <div class="viewport" id="viewport-touch">
+        <span class="stage-counter" id="stage-counter">1 / 6</span>
+        <button class="nav-arrow prev" id="btn-prev" onclick="stepItem(-1)" aria-label="前の案">‹</button>
+        <img id="stage-img" src="" alt="プレビュー" />
+        <button class="nav-arrow next" id="btn-next" onclick="stepItem(1)" aria-label="次の案">›</button>
+        <div id="three-wrap">
+          <canvas id="three-canvas"></canvas>
+        </div>
+      </div>
+
+      <div class="sim-hud" id="sim-hud">
+        <div style="font-weight:800;margin-bottom:6px;color:#fbbf24;">📏 現地メジャー実測値スライダー（1本指で3D回転／ピンチ拡大）</div>
+        <div class="slider-row">
+          <span>部屋幅 (W)</span>
+          <input type="range" id="sl-w" min="220" max="720" step="5" oninput="onSliderChange()" />
+          <strong id="lbl-w">260cm</strong>
+        </div>
+        <div class="slider-row">
+          <span>奥行 (D)</span>
+          <input type="range" id="sl-d" min="280" max="620" step="5" oninput="onSliderChange()" />
+          <strong id="lbl-d">350cm</strong>
+        </div>
+        <div class="sim-readout" id="sim-readout"></div>
+      </div>
+
+      <div class="chips-wrap">
+        <div class="chips-label">
+          <span>▼ タップでパターン切替（左右スワイプ対応）</span>
+          <span id="room-count-lbl"></span>
+        </div>
+        <div class="chips-grid" id="chips-grid"></div>
+      </div>
+
+      <div class="info-box">
+        <div class="info-pills">
+          <span class="ipill" id="info-badge"></span>
+          <span class="ipill metric" id="info-metric"></span>
+          <span class="ipill wall" id="info-wall"></span>
+        </div>
+        <h2 class="info-title" id="info-title"></h2>
+        <p class="info-desc" id="info-desc"></p>
+        <div class="action-row">
+          <button class="act-btn" id="quick-toggle-btn" onclick="quickTogglePlan()">📐 実寸2D図面で見る</button>
+          <a class="act-btn primary" id="dl-card-btn" href="#" download>📲 この案の画像を保存</a>
+        </div>
+      </div>
+    </section>
+
+    <details class="sec-fold" open>
+      <summary>
+        <span>📋 この部屋のまとめ比較ボードを見る・保存</span>
+        <span style="color:var(--blue);font-size:12px;">開閉 ▾</span>
+      </summary>
+      <div class="fold-body">
+        <a id="room-board-link" href="#" target="_blank">
+          <img class="board-img" id="room-board-img" src="" alt="部屋別比較ボード" loading="lazy" />
+        </a>
+      </div>
+    </details>
+
+    <details class="sec-fold">
+      <summary>
+        <span>📐 全室の実寸2D図面・通路幅＆席数一覧シート</span>
+        <span style="color:var(--green);font-size:12px;">開閉 ▾</span>
+      </summary>
+      <div class="fold-body">
+        <p style="font-size:12px;color:var(--muted);margin:8px 0 0;">
+          ベッド全長200cmと入口左トイレ（約1畳：奥行120cm）の正確な比率、残る通路幅、居酒屋の席数比較を1枚にまとめた図面シートです。
+        </p>
+        <a href="03_combined/boards/05_実寸2D図面_ベッド200cm通路幅・居酒屋席数比較シート.jpg" target="_blank">
+          <img class="board-img" src="03_combined/boards/05_実寸2D図面_ベッド200cm通路幅・居酒屋席数比較シート.jpg" alt="実寸2D図面一覧" loading="lazy" />
+        </a>
+      </div>
+    </details>
+
+    <details class="sec-fold">
+      <summary>
+        <span>📦 LINE送付用 まとめ画像・一括ZIPダウンロード</span>
+        <span style="color:var(--amber);font-size:12px;">開閉 ▾</span>
+      </summary>
+      <div class="fold-body">
+        <div class="dl-list">
+          <a class="dl-item green" id="dl-mode-zip" href="#" download>
+            <span id="dl-mode-zip-txt">表示中のセット一式 (ZIP)</span>
+            <span>保存 ⬇</span>
+          </a>
+          <a class="dl-item" id="dl-summary-board" href="#" download>
+            <span>全室まとめ総括ボード (JPG)</span>
+            <span>保存 ⬇</span>
+          </a>
+          <a class="dl-item" href="03_combined/boards/05_実寸2D図面_ベッド200cm通路幅・居酒屋席数比較シート.jpg" download>
+            <span>実寸2D図面・通路幅＆席数シート (JPG)</span>
+            <span>保存 ⬇</span>
+          </a>
+        </div>
+      </div>
+    </details>
+  </main>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from './vendor/OrbitControls.js';
+
+    const ITEMS = [{"uid": "L01", "set_type": "initial", "room": "laundry", "room_name": "① ランドリールーム", "chip": "案A｜業務用2段", "badge": "案A｜ホテル定番・高回転", "title": "業務用・上下2段スタック型（3列）", "wall_tag": "標準ホワイト壁", "metric": "機器奥行82cm ／ 作業通路 188cm", "desc": "下段洗濯＋上段乾燥の王道ステンレス業務用3列。省スペースで同時稼働率が高く、精算機・作業台・待合ベンチも完備。", "photo": "clean_photos/L01.jpg", "plan": "plans/L01.png", "master": "masters/laundry_master.jpg", "card": "01_initial/cards/01_laundry_L01.jpg"}, {"uid": "L02", "set_type": "initial", "room": "laundry", "room_name": "① ランドリールーム", "chip": "案B｜海外横並び", "badge": "案B｜海外ランドリー風", "title": "海外コインランドリー風（大型横並び＋木製天板）", "wall_tag": "ホワイト壁×アイアン棚", "metric": "カウンター奥行85cm ／ 通路 185cm", "desc": "大型フロントロード機3台の上に一枚板風ロングたたみカウンターを設置。配管を隠しつつおしゃれなカフェランドリー空間に。", "photo": "clean_photos/L02.jpg", "plan": "plans/L02.png", "master": "masters/laundry_master.jpg", "card": "01_initial/cards/02_laundry_L02.jpg"}, {"uid": "L03", "set_type": "initial", "room": "laundry", "room_name": "① ランドリールーム", "chip": "案C｜縦型＋乾燥棚", "badge": "案C｜低初期費用・離島メンテ◎", "title": "家庭用縦型洗濯機3台＋上部独立乾燥機ラック", "wall_tag": "標準ホワイト壁", "metric": "縦型奥行70cm ／ 通路 200cm（低初期費用）", "desc": "多良間島でも故障時の調達・交換が容易で初期投資を大幅圧縮できる実用案。縦型全自動3台＋専用ラック上置き乾燥機3台。", "photo": "clean_photos/L03.jpg", "plan": "plans/L03.png", "master": "masters/laundry_master.jpg", "card": "01_initial/cards/03_laundry_L03.jpg"}, {"uid": "L04", "set_type": "initial", "room": "laundry", "room_name": "① ランドリールーム", "chip": "案D｜木目一体型", "badge": "案D｜入れ替え不要・高級造作", "title": "木目造作ビルトイン・洗濯乾燥一体型ドラム3台", "wall_tag": "ホワイト壁×オーク木目造作", "metric": "造作奥行80cm ／ 通路 190cm（入替不要）", "desc": "洗濯〜乾燥まで1台完結で放置トラブル防止。ナチュラル木目キャビネットで配管を完全目隠しした上質ブティックホテル仕様。", "photo": "clean_photos/L04.jpg", "plan": "plans/L04.png", "master": "masters/laundry_master.jpg", "card": "01_initial/cards/04_laundry_L04.jpg"}, {"uid": "Z01", "set_type": "initial", "room": "izakaya", "room_name": "② 海鮮居酒屋（船長・湧川農の海幸＆多良間牛）", "chip": "案A｜白木L字(24席)", "badge": "案A｜王道・白木L字カウンター", "title": "白木L字板前カウンター（鮮魚ネタケース付）＋テーブル席", "wall_tag": "和風クリーム壁×和紙提灯照明", "metric": "総24席（L字カウンター8＋4人卓×4）", "desc": "照明：和紙提灯ペンダント＋暖色ダウン。ガラス鮮魚ネタケースと泡盛・日本酒棚が映える、王道の本格海鮮居酒屋スタイル。", "photo": "clean_photos/Z01.jpg", "plan": "plans/Z01.png", "master": "masters/izakaya_master.jpg", "card": "01_initial/cards/05_izakaya_Z01.jpg"}, {"uid": "Z02", "set_type": "initial", "room": "izakaya", "room_name": "② 海鮮居酒屋（船長・湧川農の海幸＆多良間牛）", "chip": "案B｜コの字炉端(24席)", "badge": "案B｜コの字炉端・浜焼きライブ", "title": "コの字アイランド炉端カウンター＋卓上浜焼きコンロ席", "wall_tag": "木目梁アクセント×漁火マリン灯", "metric": "総24席（コの字炉端12＋浜焼き4人卓×3）", "desc": "照明：漁船マリンランプ（裸電球色）。中央の氷盛り鮮魚と炭火炉端焼きをぐるりと囲むライブ感抜群の港町海鮮酒場。", "photo": "clean_photos/Z02.jpg", "plan": "plans/Z02.png", "master": "masters/izakaya_master.jpg", "card": "01_initial/cards/06_izakaya_Z02.jpg"}, {"uid": "Z03", "set_type": "initial", "room": "izakaya", "room_name": "② 海鮮居酒屋（船長・湧川農の海幸＆多良間牛）", "chip": "案C｜小上がり座敷(26席)", "badge": "案C｜窓際小上がり掘りごたつ座敷", "title": "I字カウンター＋窓際「小上がり掘りごたつ座敷」＆連結卓", "wall_tag": "和モダン白壁×間接照明＋木枠灯", "metric": "総26席（I字6＋掘りごたつ12＋連結卓8）", "desc": "照明：天井コーブ間接照明＋和モダン木枠ペンダント。右壁2窓沿いに畳掘りごたつ座敷を設け、家族連れや地元宴会にも最適。", "photo": "clean_photos/Z03.jpg", "plan": "plans/Z03.png", "master": "masters/izakaya_master.jpg", "card": "01_initial/cards/07_izakaya_Z03.jpg"}, {"uid": "Z04", "set_type": "initial", "room": "izakaya", "room_name": "② 海鮮居酒屋（船長・湧川農の海幸＆多良間牛）", "chip": "案D｜海鮮バル(22席)", "badge": "案D｜リゾート海鮮バル・ハイカウンター", "title": "海色タイル＆無垢ハイカウンター＋可動カフェテーブル", "wall_tag": "海色タイル腰壁×黒ダクトスポット灯", "metric": "総22席（ハイカウンター8＋可動卓14）", "desc": "照明：黒ダクトレールスポット＋アンバーガラス球灯。宿泊客が1人でもふらっと刺盛りと1杯を楽しめる現代風シーフードバル。", "photo": "clean_photos/Z04.jpg", "plan": "plans/Z04.png", "master": "masters/izakaya_master.jpg", "card": "01_initial/cards/08_izakaya_Z04.jpg"}, {"uid": "GM01", "set_type": "initial", "room": "guest_main", "room_name": "③ 客室【正面：入口→奥窓】", "chip": "案A｜ダブル横向", "badge": "案A｜ダブル(W140)・左壁ヘッド横向", "title": "ダブルベッド左壁ヘッド横向き＋手前スリムデスク", "wall_tag": "標準ホワイトクロス", "metric": "ベッド140×200cm横向 ／ 足元通路 70cm", "desc": "奥の窓手前で左壁にヘッドを付けて横向き配置。手前空間と右壁通路をバランス良く確保できるカップル・1〜2名定番型。", "photo": "clean_photos/GM01.jpg", "plan": "plans/GM01.png", "master": "masters/guest_main_master.jpg", "card": "01_initial/cards/09_guest_main_GM01.jpg"}, {"uid": "GM02", "set_type": "initial", "room": "guest_main", "room_name": "③ 客室【正面：入口→奥窓】", "chip": "案B｜ダブル奥窓縦", "badge": "案B｜ダブル(W140)・奥窓ヘッド縦向", "title": "ダブルベッド中央縦向き（左右両側通路・シンメトリー）", "wall_tag": "標準ホワイトクロス", "metric": "ベッド140×200cm縦向 ／ 左右通路 各65cm", "desc": "奥窓下にローヘッドを向け中央縦配置。左右どちらからでも乗り降りしやすく、ホテルらしい端正なシンメトリー空間。", "photo": "clean_photos/GM02.jpg", "plan": "plans/GM02.png", "master": "masters/guest_main_master.jpg", "card": "01_initial/cards/10_guest_main_GM02.jpg"}, {"uid": "GM03", "set_type": "initial", "room": "guest_main", "room_name": "③ 客室【正面：入口→奥窓】", "chip": "案C｜シングル＋机", "badge": "案C｜シングル(W100)＋広々デスク", "title": "シングルベッド左壁縦寄せ＋大型ワークデスク＆冷蔵庫", "wall_tag": "標準ホワイトクロス", "metric": "シングル97×200cm ／ 中央通路 123cm（広々）", "desc": "ベッド幅を抑えて左奥に寄せ、右半分に広い通路と大型デスク・冷蔵庫・荷物台を確保。出張・長期滞在に抜群の快適性。", "photo": "clean_photos/GM03.jpg", "plan": "plans/GM03.png", "master": "masters/guest_main_master.jpg", "card": "01_initial/cards/11_guest_main_GM03.jpg"}, {"uid": "GM04", "set_type": "initial", "room": "guest_main", "room_name": "③ 客室【正面：入口→奥窓】", "chip": "案D｜ツイン2台", "badge": "案D｜コンパクトツイン（左右2台）", "title": "シングル2台・左右壁寄せ縦並びツイン配置", "wall_tag": "標準ホワイトクロス", "metric": "シングル97×200×2台 ／ 中央通路 76cm", "desc": "左右の壁に沿ってシングル2台を縦に並行配置し、中央に共有ナイトテーブルと通路を確保。2名同室ニーズで客室単価UP。", "photo": "clean_photos/GM04.jpg", "plan": "plans/GM04.png", "master": "masters/guest_main_master.jpg", "card": "01_initial/cards/12_guest_main_GM04.jpg"}, {"uid": "GB01", "set_type": "initial", "room": "guest_back", "room_name": "④ 客室【見返し：奥窓→入口・浴室ドア】", "chip": "案A｜大壁ダブル", "badge": "案A｜ダブル正面長壁ヘッド＋カフェ席", "title": "正面大壁ヘッドのダブル配置＋浴室ドア動線スッキリ", "wall_tag": "標準ホワイトクロス", "metric": "大壁ダブル140×200cm ／ 足元通路 70cm", "desc": "広い正面壁の中央にヘッドボードを配置し、左奥の玄関・浴室白ドアへの動線を真っ直ぐ確保。右手前窓際にカフェチェア。", "photo": "clean_photos/GB01.jpg", "plan": "plans/GB01.png", "master": "masters/guest_back_master.jpg", "card": "01_initial/cards/13_guest_back_GB01.jpg"}, {"uid": "GB02", "set_type": "initial", "room": "guest_back", "room_name": "④ 客室【見返し：奥窓→入口・浴室ドア】", "chip": "案B｜シングル＋ソファ", "badge": "案B｜シングル＋ラウンジチェア＆家電デスク", "title": "シングルベッド＋1人掛くつろぎチェア＆家電デスク", "wall_tag": "標準ホワイトクロス", "metric": "シングル100×200＋1Pチェア＋家電机(H73cm)", "desc": "1名長期滞在に特化し、窓寄りにシングル(100×200cm)、中央〜左に1Pラウンジチェアと冷蔵庫・TV付デスクを実寸配置。", "photo": "clean_photos/GB02.jpg", "plan": "plans/GB02.png", "master": "masters/guest_back_master.jpg", "card": "01_initial/cards/14_guest_back_GB02.jpg"}, {"uid": "GB03", "set_type": "initial", "room": "guest_back", "room_name": "④ 客室【見返し：奥窓→入口・浴室ドア】", "chip": "案C｜密着ツイン", "badge": "案C｜ハリウッドツイン（密着2台）", "title": "間接照明ワイドヘッドボード＋シングル2台密着配置", "wall_tag": "ホワイト壁×木目間接照明パネル", "metric": "密着ツイン194×200cm ／ 足元通路 70cm", "desc": "シングル2台を隙間なく並べるハリウッドツイン。部屋の圧迫感を抑えつつ、友人2名・カップル・添い寝まで柔軟に対応。", "photo": "clean_photos/GB03.jpg", "plan": "plans/GB03.png", "master": "masters/guest_back_master.jpg", "card": "01_initial/cards/15_guest_back_GB03.jpg"}, {"uid": "GB04", "set_type": "initial", "room": "guest_back", "room_name": "④ 客室【見返し：奥窓→入口・浴室ドア】", "chip": "案D｜琉球畳ロー寝具", "badge": "案D｜靴脱ぎ和モダン・ローベッド", "title": "琉球畳風ローウッドステージ＋ローベッドくつろぎ仕様", "wall_tag": "ホワイト壁×琉球畳ステージ", "metric": "琉球畳ステージ(奥行215)＋ロー寝具97×200×2", "desc": "離島客室で人気の素足でくつろげる和モダン案。低い畳ステージ上にローマットレスを置き、天井が高く開放的に感じられる。", "photo": "clean_photos/GB04.jpg", "plan": "plans/GB04.png", "master": "masters/guest_back_master.jpg", "card": "01_initial/cards/16_guest_back_GB04.jpg"}, {"uid": "LX01", "set_type": "extra", "room": "laundry", "room_name": "① ランドリールーム", "chip": "案E｜多良間青クロス", "badge": "案E｜壁紙：多良間ブルー", "title": "【多良間ブルー壁紙】×白2段スタック洗乾機＋流木ベンチ", "wall_tag": "壁紙：多良間ターコイズブルー", "metric": "多良間ブルークロス ／ 通路 188cm", "desc": "たらまんたInnらしい爽快な多良間ブルーのアクセントクロス！白い2段式ランドリー3列が鮮やかに映える南国リゾート仕様。", "photo": "clean_photos/LX01.jpg", "plan": "plans/LX01.png", "master": "masters/laundry_master.jpg", "card": "02_extra/cards/Ex01_laundry_LX01.jpg"}, {"uid": "LX02", "set_type": "extra", "room": "laundry", "room_name": "① ランドリールーム", "chip": "案F｜釣具・ウェット干", "badge": "案F｜船釣り・ダイバー機材乾燥対応", "title": "【チャコール防水クロス】×大型洗乾機＋ウェットスーツ干しバー", "wall_tag": "壁紙：チャコールグレー防水クロス", "metric": "ウェット干しD48cm ／ 中央通路 140cm", "desc": "船長・湧川農さんの釣り客やダイバー大歓喜！塩水・潮風に強い濃灰クロス＋ウェットスーツ＆釣りウェア専用ハンガーパイプ付。", "photo": "clean_photos/LX02.jpg", "plan": "plans/LX02.png", "master": "masters/laundry_master.jpg", "card": "02_extra/cards/Ex02_laundry_LX02.jpg"}, {"uid": "ZX01", "set_type": "extra", "room": "izakaya", "room_name": "② 海鮮居酒屋（船長・湧川農の海幸＆多良間牛）", "chip": "案E｜釣魚解体酒場", "badge": "案E｜船長・湧川農の「釣果解体酒場」", "title": "【古材ウッド壁×船具照明】自前船の釣魚氷台＆豪快一枚板カウンター", "wall_tag": "壁：潮風古材ウッド張り＋魚拓アート", "metric": "総22席（釣魚氷台カウンター8＋無垢卓14）", "desc": "オーナー自身が釣ってきた大物ミーバイやカツオを氷台に並べ豪快に捌く！古材壁・船の舵輪・浮き玉ガラス灯が光るワイルド漁師酒場。", "photo": "clean_photos/ZX01.jpg", "plan": "plans/ZX01.png", "master": "masters/izakaya_master.jpg", "card": "02_extra/cards/Ex03_izakaya_ZX01.jpg"}, {"uid": "ZX02", "set_type": "extra", "room": "izakaya", "room_name": "② 海鮮居酒屋（船長・湧川農の海幸＆多良間牛）", "chip": "案F｜牛×釣魚七輪", "badge": "案F｜「釣魚×多良間牛」炭火二刀流酒場", "title": "【マット黒珪藻土壁×銅ダクト灯】湧川畜産の牛＆釣魚七輪グリル配置", "wall_tag": "壁：チャコール珪藻土塗り壁×赤茶レザー", "metric": "総22席（精肉鮮魚Wケース6＋七輪ダクト卓16）", "desc": "湧川畜産の「牛」と自前船の「海鮮」を両方七輪炭火で味わえる最強コラボ案！チャコール壁×各卓排煙フード＆精肉鮮魚Wケース。", "photo": "clean_photos/ZX02.jpg", "plan": "plans/ZX02.png", "master": "masters/izakaya_master.jpg", "card": "02_extra/cards/Ex04_izakaya_ZX02.jpg"}, {"uid": "ZX03", "set_type": "extra", "room": "izakaya", "room_name": "② 海鮮居酒屋（船長・湧川農の海幸＆多良間牛）", "chip": "案G｜琉球壁×泡盛甕", "badge": "案G｜琉球石灰岩壁×泡盛古酒甕カウンター", "title": "【琉球石灰岩＆赤瓦壁】黒木カウンター＋泡盛黒甕＆竹すだれ半個室", "wall_tag": "壁：琉球石灰岩ブロック＋沖縄赤瓦装飾", "metric": "総22席（泡盛黒甕カウンター6＋竹すだれ卓16）", "desc": "沖縄伝統の琉球石灰岩と赤瓦庇（ひさし）を室内に再現。黒甕の島酒と刺盛りをじっくり堪能できる沖縄郷土割烹スタイル。", "photo": "clean_photos/ZX03.jpg", "plan": "plans/ZX03.png", "master": "masters/izakaya_master.jpg", "card": "02_extra/cards/Ex05_izakaya_ZX03.jpg"}, {"uid": "GMX01", "set_type": "extra", "room": "guest_main", "room_name": "③ 客室【正面：入口→奥窓】", "chip": "案E｜多良間青クロス", "badge": "案E｜壁紙：左壁「多良間ブルー」", "title": "【左壁：多良間ブルー壁紙】×ダブル横向き配置＋ラタン照明", "wall_tag": "壁紙：左壁ターコイズ・多良間ブルー", "metric": "左壁ブルー×ダブル140×200横向 ／ 足元70cm", "desc": "左の長壁一面に多良間ブルーのアクセントクロス！白リネン・ダブル(140×200cm)横向き・ラタン照明で南国リゾート感満点。", "photo": "clean_photos/GMX01.jpg", "plan": "plans/GMX01.png", "master": "masters/guest_main_master.jpg", "card": "02_extra/cards/Ex06_guest_main_GMX01.jpg"}, {"uid": "GMX03", "set_type": "extra", "room": "guest_main", "room_name": "③ 客室【正面：入口→奥窓】", "chip": "案F｜釣竿ラック男前", "badge": "案F｜壁紙：チャコール×釣り客ギア収納", "title": "【奥壁チャコール壁紙×木目天井】セミダブル＋釣竿＆ギア収納ラック", "wall_tag": "壁紙：チャコールグレー＋木目天井クロス", "metric": "セミダブル120×200＋釣竿棚D45 ／ 通路 105cm", "desc": "ワイルドな釣り遠征・一人旅に刺さる男前客室！濃灰クロス×木目天井に、セミダブル(W120)＋釣竿・タックルも置けるアイアン収納。", "photo": "clean_photos/GMX03.jpg", "plan": "plans/GMX03.png", "master": "masters/guest_main_master.jpg", "card": "02_extra/cards/Ex07_guest_main_GMX03.jpg"}, {"uid": "GBX01", "set_type": "extra", "room": "guest_back", "room_name": "④ 客室【見返し：奥窓→入口・浴室ドア】", "chip": "案E｜濃紺壁×木格子", "badge": "案E｜大壁：ディープネイビー×木ルーバー", "title": "【大壁ディープネイビー壁紙＋縦木ルーバー】×ダブルベッド高級仕様", "wall_tag": "壁紙：ディープオーシャンネイビー＋木格子", "metric": "濃紺クロス×木格子＋ダブル140×200cm", "desc": "見返し正面の広い大壁を深いネイビーブルー壁紙＋両端木ルーバーで引き締め！白ベッドが際立つワンランク上のホテル空間。", "photo": "clean_photos/GBX01.jpg", "plan": "plans/GBX01.png", "master": "masters/guest_back_master.jpg", "card": "02_extra/cards/Ex08_guest_back_GBX01.jpg"}, {"uid": "GBX04", "set_type": "extra", "room": "guest_back", "room_name": "④ 客室【見返し：奥窓→入口・浴室ドア】", "chip": "案F｜木目壁×2段バンク", "badge": "案F｜大壁：板張りウッド×造作2段バンク(最大3〜4名)", "title": "【大壁：ヴィンテージ木目クロス】×大人対応ワイド造作2段ベッド＋ベンチ", "wall_tag": "壁紙：ヴィンテージ板張りウッドクロス", "metric": "2段バンク(長210×奥140cm) ／ 通路130cm・3名可", "desc": "釣り仲間グループや家族連れの宿泊単価を最大化！下段ダブル＋上段シングルの頑丈な造作木製バンクベッド＋大型荷物ベンチ。", "photo": "clean_photos/GBX04.jpg", "plan": "plans/GBX04.png", "master": "masters/guest_back_master.jpg", "card": "02_extra/cards/Ex09_guest_back_GBX04.jpg"}];
+    const BOARDS = {"combined": {"name": "全案まとめ(25)", "zip": "LINE送付用_03_全部ごっちゃ統合フルセット(全25案).zip", "summary": "03_combined/boards/00_全部ごっちゃ_全案メガ総括ボード.jpg", "scale_sheet": "03_combined/boards/05_実寸2D図面_ベッド200cm通路幅・居酒屋席数比較シート.jpg", "rooms": {"laundry": "03_combined/boards/01_全部ごっちゃ_ランドリー一括比較.jpg", "izakaya": "03_combined/boards/02_全部ごっちゃ_海鮮居酒屋一括比較.jpg", "guest_main": "03_combined/boards/03_全部ごっちゃ_客室正面一括比較.jpg", "guest_back": "03_combined/boards/04_全部ごっちゃ_客室見返し一括比較.jpg"}}, "initial": {"name": "当初案(16)", "zip": "LINE送付用_01_当初指示セット(16案).zip", "summary": "01_initial/boards/00_当初セット_総括ボード.jpg", "scale_sheet": "03_combined/boards/05_実寸2D図面_ベッド200cm通路幅・居酒屋席数比較シート.jpg", "rooms": {"laundry": "01_initial/boards/01_当初セット_ランドリー比較.jpg", "izakaya": "01_initial/boards/02_当初セット_海鮮居酒屋比較.jpg", "guest_main": "01_initial/boards/03_当初セット_客室正面比較.jpg", "guest_back": "01_initial/boards/04_当初セット_客室見返し比較.jpg"}}, "extra": {"name": "Extra壁紙・多良間(9)", "zip": "LINE送付用_02_Extraセット_壁紙・多良間仕様(9案).zip", "summary": "02_extra/boards/00_Extraセット_総括ボード(壁紙・多良間特化).jpg", "scale_sheet": "03_combined/boards/05_実寸2D図面_ベッド200cm通路幅・居酒屋席数比較シート.jpg", "rooms": {"laundry": "02_extra/boards/01_Extraセット_ランドリー比較.jpg", "izakaya": "02_extra/boards/02_Extraセット_海鮮居酒屋比較.jpg", "guest_main": "02_extra/boards/03_Extraセット_客室正面比較.jpg", "guest_back": "02_extra/boards/04_Extraセット_客室見返し比較.jpg"}}};
+
+    let curMode = 'combined';
+    let curRoom = 'laundry';
+    let curView = 'photo'; // 'photo' | 'plan' | '3d' | 'master'
+    let curIndex = 0;
+
+    // Custom live dimensions (cm) for 3D simulator
+    const roomDims = {
+      laundry:    { w: 270, d: 360, minW: 200, maxW: 360, minD: 280, maxD: 480 },
+      izakaya:    { w: 730, d: 540, minW: 480, maxW: 900, minD: 400, maxD: 720 },
+      guest_main: { w: 270, d: 340, minW: 210, maxW: 360, minD: 280, maxD: 450 },
+      guest_back: { w: 270, d: 340, minW: 210, maxW: 360, minD: 280, maxD: 450 },
+    };
+
+    function filteredItems() {
+      return ITEMS.filter(x => x.room === curRoom && (curMode === 'combined' || x.set_type === curMode));
+    }
+
+    window.setMode = function(m) {
+      curMode = m;
+      curIndex = 0;
+      document.querySelectorAll('.seg-btn').forEach(b => b.classList.toggle('active', b.dataset.mode === m));
+      updateUI();
+    };
+
+    window.setRoom = function(r) {
+      curRoom = r;
+      curIndex = 0;
+      document.querySelectorAll('.rtab').forEach(b => b.classList.toggle('active', b.dataset.room === r));
+      syncSlidersToRoom();
+      updateUI();
+    };
+
+    window.setView = function(v) {
+      curView = v;
+      document.querySelectorAll('.vbtn').forEach(b => b.classList.toggle('active', b.dataset.view === v));
+      updateUI();
+    };
+
+    window.stepItem = function(delta) {
+      const list = filteredItems();
+      if (!list.length) return;
+      curIndex = (curIndex + delta + list.length) % list.length;
+      updateUI();
+    };
+
+    window.selectIndex = function(i) {
+      curIndex = i;
+      updateUI();
+    };
+
+    window.quickTogglePlan = function() {
+      setView(curView === 'plan' ? 'photo' : 'plan');
+    };
+
+    // Touch swipe on image stage (disabled when in 3D mode so OrbitControls works freely)
+    let touchX0 = null;
+    const vp = document.getElementById('viewport-touch');
+    vp.addEventListener('touchstart', e => {
+      if (curView === '3d') return;
+      if (e.touches.length === 1) touchX0 = e.touches[0].clientX;
+    }, { passive: true });
+    vp.addEventListener('touchend', e => {
+      if (curView === '3d' || touchX0 === null) return;
+      const dx = e.changedTouches[0].clientX - touchX0;
+      touchX0 = null;
+      if (Math.abs(dx) > 42) stepItem(dx < 0 ? 1 : -1);
+    }, { passive: true });
+
+    // ---------------- Three.js Real-Scale 3D Dollhouse ----------------
+    let renderer = null, scene = null, camera = null, controls = null, roomGroup = null;
+
+    function initThree() {
+      if (renderer) return;
+      const canvas = document.getElementById('three-canvas');
+      const wrap = document.getElementById('three-wrap');
+      renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x0a0f18);
+
+      camera = new THREE.PerspectiveCamera(44, wrap.clientWidth / Math.max(1, wrap.clientHeight), 0.1, 50);
+      camera.position.set(3.8, 4.4, 4.8);
+
+      controls = new OrbitControls(camera, canvas);
+      controls.enableDamping = true;
+
+      scene.add(new THREE.AmbientLight(0xffffff, 0.78));
+      const dir = new THREE.DirectionalLight(0xfff4e0, 0.9);
+      dir.position.set(4, 8, 5);
+      scene.add(dir);
+
+      roomGroup = new THREE.Group();
+      scene.add(roomGroup);
+
+      window.addEventListener('resize', resizeThree);
+      const loop = () => {
+        requestAnimationFrame(loop);
+        if (curView === '3d' && renderer) {
+          controls.update();
+          renderer.render(scene, camera);
+        }
+      };
+      loop();
+    }
+
+    function resizeThree() {
+      if (!renderer) return;
+      const wrap = document.getElementById('three-wrap');
+      const w = wrap.clientWidth || 360;
+      const h = wrap.clientHeight || 270;
+      renderer.setSize(w, h, false);
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+    }
+
+    function addBox(wCm, hCm, dCm, xCm, yCm, zCm, hex, opacity = 1.0) {
+      const geo = new THREE.BoxGeometry(wCm / 100, hCm / 100, dCm / 100);
+      const mat = new THREE.MeshStandardMaterial({
+        color: hex, roughness: 0.65, transparent: opacity < 1, opacity
+      });
+      const m = new THREE.Mesh(geo, mat);
+      m.position.set(xCm / 100, (yCm + hCm / 2) / 100, zCm / 100);
+      const edges = new THREE.LineSegments(
+        new THREE.EdgesGeometry(geo),
+        new THREE.LineBasicMaterial({ color: 0x0f172a, transparent: true, opacity: 0.45 })
+      );
+      m.add(edges);
+      roomGroup.add(m);
+      return m;
+    }
+
+    function syncSlidersToRoom() {
+      const cfg = roomDims[curRoom];
+      const slW = document.getElementById('sl-w');
+      const slD = document.getElementById('sl-d');
+      slW.min = cfg.minW; slW.max = cfg.maxW; slW.value = cfg.w;
+      slD.min = cfg.minD; slD.max = cfg.maxD; slD.value = cfg.d;
+      document.getElementById('lbl-w').textContent = cfg.w + 'cm';
+      document.getElementById('lbl-d').textContent = cfg.d + 'cm';
+    }
+
+    window.onSliderChange = function() {
+      const slW = document.getElementById('sl-w');
+      const slD = document.getElementById('sl-d');
+      roomDims[curRoom].w = parseInt(slW.value, 10);
+      roomDims[curRoom].d = parseInt(slD.value, 10);
+      document.getElementById('lbl-w').textContent = roomDims[curRoom].w + 'cm';
+      document.getElementById('lbl-d').textContent = roomDims[curRoom].d + 'cm';
+      const list = filteredItems();
+      if (list[curIndex]) build3DScene(list[curIndex]);
+    };
+
+    function build3DScene(item) {
+      initThree();
+      resizeThree();
+      while (roomGroup.children.length) roomGroup.remove(roomGroup.children[0]);
+
+      const W = roomDims[curRoom].w;
+      const D = roomDims[curRoom].d;
+      const isGuest = (curRoom === 'guest_main' || curRoom === 'guest_back');
+      const totalD = isGuest ? D + 120 : D;
+
+      // Grid & Floor
+      const floorHex = isGuest ? 0x8b6b4a : 0x475569;
+      addBox(W, 6, totalD, 0, -6, 0, floorHex);
+      const grid = new THREE.GridHelper(Math.max(W, totalD) / 100 + 1, Math.round((Math.max(W, totalD) + 100) / 50), 0x38bdf8, 0x1e293b);
+      grid.position.y = 0.005;
+      roomGroup.add(grid);
+
+      // Low cutaway walls (110cm height so interior is always easy to see on iPhone!)
+      const wallHex = item.uid.includes('LX01') || item.uid.includes('GMX01') ? 0x2288aa
+                    : item.uid.includes('GBX01') ? 0x1e3a5f
+                    : item.uid.includes('ZX02') || item.uid.includes('LX02') || item.uid.includes('GMX03') ? 0x334155
+                    : 0xe2e8f0;
+      addBox(W + 12, 120, 8, 0, 0, -totalD / 2 - 4, wallHex, 0.85); // Back wall
+      addBox(8, 120, totalD, -W / 2 - 4, 0, 0, 0xcbd5e1, 0.55);     // Left wall
+      addBox(8, 120, totalD, W / 2 + 4, 0, 0, wallHex, 0.55);       // Right wall
+
+      let readout = '';
+      if (curRoom === 'laundry') {
+        const md = item.uid === 'L03' ? 70 : 82;
+        const hMach = (item.uid === 'L01' || item.uid === 'LX01' || item.uid === 'LX02') ? 185 : 92;
+        for (let i = 0; i < 3; i++) {
+          addBox(md, hMach, 76, W / 2 - md / 2, 0, -D / 2 + 75 + i * 88, 0x94a3b8);
+        }
+        if (item.uid === 'LX02') {
+          addBox(46, 175, 130, -W / 2 + 25, 0, -D / 2 + 95, 0x334155);
+          readout = `機器奥行 ${md}cm ＋ ウェット干し46cm → 中央有効通路 ${W - md - 46}cm`;
+        } else {
+          addBox(115, 75, 48, -15, 0, -D / 2 + 28, 0xb48456);
+          addBox(38, 45, 90, -W / 2 + 22, 0, -D / 2 + 120, 0xb48456);
+          readout = `機器奥行 ${md}cm ／ ベンチ前通路 ${W - md - 38}cm（ドア前 ${W - md}cm）`;
+        }
+      } else if (curRoom === 'izakaya') {
+        // Kitchen + Counter + Tables
+        if (item.uid === 'Z02') {
+          addBox(220, 85, 170, -60, 0, -30, 0x7c2d12); // Central robata
+          addBox(330, 75, 55, -60, 0, 82, 0xb4834e);   // U-counter front
+          for (let i = 0; i < 3; i++) addBox(125, 72, 80, W / 2 - 90, 0, -D / 2 + 110 + i * 145, 0x855836);
+          readout = `コの字炉端12席＋浜焼き卓12席（計24席）｜室内 ${W}×${D}cm`;
+        } else if (item.uid === 'Z03') {
+          addBox(380, 95, 60, -80, 0, -D / 2 + 140, 0xb4834e);
+          addBox(180, 35, D - 90, W / 2 - 95, 0, 15, 0x4d7c57); // Raised tatami koagari
+          addBox(220, 72, 85, -90, 0, 95, 0x855836);
+          readout = `窓際小上がり掘りごたつ＋I字カウンター＋連結卓（計26席）`;
+        } else {
+          addBox(330, 95, 62, -W / 2 + 180, 0, -D / 2 + 155, 0xb4834e); // Counter
+          for (const [tx, tz] of [[110, -80], [110, 70], [-80, 115], [110, 195]]) {
+            addBox(125, 72, 80, tx, 0, tz, 0x855836);
+          }
+          readout = `カウンター席＋4人掛テーブル×4卓（22〜24席）｜主通路 約${Math.max(60, W - 510)}cm`;
+        }
+      } else {
+        // Guest Room: Front-left Toilet Enclosure (145 x 120 cm = ~1畳!) + 200cm real-scale bed!
+        const tw = Math.min(145, W - 85);
+        addBox(tw, 135, 120, -W / 2 + tw / 2, 0, totalD / 2 - 60, 0x1e3a5f, 0.72); // Toilet 1畳 box!
+
+        const uid = item.uid;
+        if (uid === 'GM01' || uid === 'GMX01') {
+          // Double sideways: 200cm across W!
+          addBox(200, 52, 140, -W / 2 + 100, 0, -totalD / 2 + 115, 0x2563eb);
+          addBox(20, 95, 140, -W / 2 + 10, 0, -totalD / 2 + 115, 0xb4834e);
+          const rem = W - 200;
+          readout = `ダブル横向き（全長200cm）→ 右壁までの足元通路：${rem}cm ${rem < 55 ? '⚠️狭め' : '（通行可）'}｜手前水回り奥行180cm`;
+        } else if (uid === 'GM02') {
+          addBox(140, 52, 200, 0, 0, -totalD / 2 + 105, 0x2563eb);
+          const side = Math.round((W - 140) / 2);
+          readout = `ダブル奥窓縦向き（幅140×長200cm）→ 左右通路：各 ${side}cm｜手前余白 ${D - 200}cm`;
+        } else if (uid === 'GM03') {
+          addBox(97, 52, 200, -W / 2 + 49, 0, -totalD / 2 + 105, 0x2563eb);
+          addBox(50, 72, 120, W / 2 - 25, 0, -totalD / 2 + 185, 0xb4834e);
+          readout = `シングル（幅97×長200cm）＋机奥行50cm → 中央通路：${W - 97 - 50}cm（ゆったり）`;
+        } else if (uid === 'GM04') {
+          addBox(97, 52, 200, -W / 2 + 49, 0, -totalD / 2 + 105, 0x2563eb);
+          addBox(97, 52, 200, W / 2 - 49, 0, -totalD / 2 + 105, 0x2563eb);
+          readout = `シングル97×200cm ×2台 → ベッド間の通路幅：${W - 194}cm`;
+        } else if (uid === 'GMX03') {
+          addBox(120, 52, 200, -W / 2 + 60, 0, -totalD / 2 + 105, 0x334155);
+          addBox(45, 160, 210, W / 2 - 23, 0, -totalD / 2 + 145, 0x785032);
+          readout = `セミダブル120×200cm ＋ 釣竿収納机D45cm → 中央通路：${W - 165}cm`;
+        } else if (uid === 'GBX04') {
+          // Adult Bunk Bed (lower 140x200, upper 97x200)
+          addBox(200, 42, 140, W / 2 - 100, 0, -totalD / 2 + 95, 0x2563eb);
+          addBox(200, 28, 97, W / 2 - 100, 125, -totalD / 2 + 75, 0x38bdf8);
+          readout = `大人用2段バンク（全長200cm）→ 足元通路：${W - 200}cm｜定員最大3名`;
+        } else if (uid === 'GB03') {
+          addBox(200, 52, 194, W / 2 - 100, 0, -totalD / 2 + 130, 0x2563eb);
+          readout = `ハリウッドツイン密着（幅194×長200cm）→ 足元通路：${W - 200}cm`;
+        } else {
+          addBox(200, 52, 140, W / 2 - 100, 0, -totalD / 2 + 125, 0x2563eb);
+          readout = `正面大壁ヘッド・ダブル（全長200cm）→ 窓側通路：${W - 200}cm｜トイレ奥行120cm`;
+        }
+      }
+      document.getElementById('sim-readout').textContent = readout;
+
+      const span = Math.max(W, totalD) / 100;
+      camera.position.set(span * 0.85, span * 1.05, span * 1.05);
+      controls.target.set(0, 0.3, 0);
+      controls.update();
+    }
+
+    function updateUI() {
+      const list = filteredItems();
+      if (curIndex >= list.length) curIndex = 0;
+      const item = list[curIndex];
+      if (!item) return;
+
+      // Stage counter & chips
+      document.getElementById('stage-counter').textContent = `${curIndex + 1} / ${list.length}`;
+      document.getElementById('room-count-lbl').textContent = `全${list.length}パターン`;
+
+      const chipsHtml = list.map((it, i) => `
+        <button class="pchip ${it.set_type === 'extra' ? 'extra' : ''} ${i === curIndex ? 'active' : ''}" onclick="selectIndex(${i})">
+          <span>${it.chip}</span>
+        </button>
+      `).join('');
+      document.getElementById('chips-grid').innerHTML = chipsHtml;
+
+      // Viewport content
+      const imgEl = document.getElementById('stage-img');
+      const threeWrap = document.getElementById('three-wrap');
+      const simHud = document.getElementById('sim-hud');
+      const arrows = document.querySelectorAll('.nav-arrow');
+
+      if (curView === '3d') {
+        imgEl.style.display = 'none';
+        threeWrap.style.display = 'block';
+        simHud.classList.add('show');
+        arrows.forEach(a => a.style.display = 'none');
+        build3DScene(item);
+      } else {
+        threeWrap.style.display = 'none';
+        simHud.classList.remove('show');
+        imgEl.style.display = 'block';
+        arrows.forEach(a => a.style.display = 'flex');
+        imgEl.src = curView === 'plan' ? item.plan : (curView === 'master' ? item.master : item.photo);
+      }
+
+      // Info Box
+      document.getElementById('info-badge').textContent = item.badge;
+      document.getElementById('info-metric').textContent = '📏 ' + item.metric;
+      document.getElementById('info-wall').textContent = item.wall_tag;
+      document.getElementById('info-title').textContent = item.title;
+      document.getElementById('info-desc').textContent = item.desc;
+
+      const qBtn = document.getElementById('quick-toggle-btn');
+      qBtn.textContent = curView === 'plan' ? '📷 実写イメージに戻す' : '📐 実寸2D図面で見る';
+
+      const dlCard = document.getElementById('dl-card-btn');
+      dlCard.href = item.card;
+      dlCard.setAttribute('download', item.card.split('/').pop());
+
+      // Summary Boards & ZIPs for current mode
+      const bCfg = BOARDS[curMode];
+      const rBoard = bCfg.rooms[curRoom];
+      document.getElementById('room-board-img').src = rBoard;
+      document.getElementById('room-board-link').href = rBoard;
+
+      const zLink = document.getElementById('dl-mode-zip');
+      zLink.href = bCfg.zip;
+      zLink.setAttribute('download', bCfg.zip);
+      document.getElementById('dl-mode-zip-txt').textContent = '全25案 まとめ画像・個別カード一式 (ZIP)';
+
+      const sLink = document.getElementById('dl-summary-board');
+      sLink.href = bCfg.summary;
+      sLink.setAttribute('download', bCfg.summary.split('/').pop());
+    }
+
+    syncSlidersToRoom();
+    updateUI();
+  </script>
+</body>
+</html>
